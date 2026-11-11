@@ -10,6 +10,7 @@ import {
   useCubidAuth,
 } from "@cubid/auth-react";
 import { ClearPassVerifyButton } from "@cubid/react";
+import { buildHostedRecoveryUrl } from "@cubid/wallet-recovery";
 import { CubidRecoveryLaunchButton } from "@cubid/wallet-recovery-react";
 import {
   Bell,
@@ -31,7 +32,10 @@ const publicConfig = {
 
 const panelClass = "rounded-lg border border-[#dce2d6] p-4";
 
-export function BrowserDemo() {
+export function BrowserDemo({ resolvedUserId, recoverySessionId }: {
+  resolvedUserId: string;
+  recoverySessionId: string;
+}) {
   const authReady = Boolean(
     publicConfig.issuer && publicConfig.clientId && publicConfig.redirectUri,
   );
@@ -64,8 +68,8 @@ export function BrowserDemo() {
             settings="Browser sign-in and NEXT_PUBLIC_CUBID_PASSPORT_BASE_URL"
           />
         ) : null}
-        <ClearPassDemo />
-        <RecoveryDemo />
+        <ClearPassDemo resolvedUserId={resolvedUserId} />
+        <RecoveryDemo issuedSessionId={recoverySessionId} />
       </div>
     </section>
   );
@@ -231,8 +235,9 @@ function BrowserIdentityDemo() {
   );
 }
 
-function ClearPassDemo() {
-  const [userId, setUserId] = useState("");
+function ClearPassDemo({ resolvedUserId }: { resolvedUserId: string }) {
+  const [manualId, setManualId] = useState<string | null>(null);
+  const userId = resolvedUserId || manualId || "";
   if (!publicConfig.clearPassPageId || !publicConfig.passportBaseUrl) {
     return (
       <CapabilitySetup
@@ -259,7 +264,8 @@ function ClearPassDemo() {
         <input
           className="h-11 rounded-md border border-[#cfd6c7] px-3 text-sm"
           value={userId}
-          onChange={(event) => setUserId(event.target.value)}
+          readOnly={Boolean(resolvedUserId)}
+          onChange={(event) => setManualId(event.target.value)}
         />
       </label>
       {hostedUrl ? (
@@ -284,8 +290,9 @@ function ClearPassDemo() {
   );
 }
 
-function RecoveryDemo() {
-  const [recoverySessionId, setRecoverySessionId] = useState("");
+function RecoveryDemo({ issuedSessionId }: { issuedSessionId: string }) {
+  const [manualSessionId, setManualSessionId] = useState("");
+  const recoverySessionId = issuedSessionId || manualSessionId.trim();
   if (!publicConfig.passportBaseUrl) {
     return (
       <CapabilitySetup
@@ -294,29 +301,43 @@ function RecoveryDemo() {
       />
     );
   }
+  let hostedUrl: string | null = null;
+  try {
+    if (recoverySessionId) hostedUrl = buildHostedRecoveryUrl({
+      passportOrigin: publicConfig.passportBaseUrl,
+      recoverySessionId,
+    });
+  } catch {
+    // Keep an invalid manual session from enabling either launcher.
+  }
   return (
     <div className="rounded-lg border border-[#dce2d6] p-4">
       <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
         <KeyRound size={16} aria-hidden="true" />
         Hosted recoverable-wallet recovery
       </div>
+      {issuedSessionId ? <p role="status" className="text-sm">Recovery session ready</p> : (
       <label className="grid gap-2 text-sm font-medium">
         Recovery session id from the server helper
         <input
           className="h-11 rounded-md border border-[#cfd6c7] px-3 text-sm outline-none focus:border-[#1f6f50]"
-          onChange={(event) => setRecoverySessionId(event.target.value)}
+          onChange={(event) => setManualSessionId(event.target.value)}
           placeholder="rw_release_..."
-          value={recoverySessionId}
+          value={manualSessionId}
         />
-      </label>
+      </label>)}
       <CubidRecoveryLaunchButton
         className="mt-3 inline-flex h-10 items-center justify-center gap-2 rounded-md bg-[#1f6f50] px-4 text-sm font-semibold text-white transition hover:bg-[#18593f] disabled:cursor-not-allowed disabled:bg-[#a8b6a1]"
-        disabled={!recoverySessionId.trim()}
+        disabled={!hostedUrl}
         passportOrigin={publicConfig.passportBaseUrl}
         recoverySessionId={recoverySessionId}
       >
         Open recovery flow
       </CubidRecoveryLaunchButton>
+      {hostedUrl ? (
+        <a href={hostedUrl} target="_blank" rel="noreferrer"
+          className="ml-3 inline-block text-sm underline">Open hosted recovery URL</a>
+      ) : null}
     </div>
   );
 }

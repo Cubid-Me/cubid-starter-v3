@@ -5,7 +5,7 @@ import { createCubidApiClient } from "@cubid/core";
 export type CubidServerConfig = {
   apiKey: string;
   baseUrl: string;
-  dappId?: string;
+  dappId: string;
 };
 
 const serverEnv = {
@@ -17,7 +17,7 @@ const serverEnv = {
 export function getCubidServerConfig():
   | { configured: true; config: CubidServerConfig }
   | { configured: false; missing: string[] } {
-  const missing = [serverEnv.apiKey, serverEnv.baseUrl].filter(
+  const missing = Object.values(serverEnv).filter(
     (key) => !process.env[key]?.trim()
   );
 
@@ -30,7 +30,7 @@ export function getCubidServerConfig():
     config: {
       apiKey: process.env.CUBID_API_KEY!,
       baseUrl: process.env.CUBID_API_BASE_URL!,
-      dappId: process.env.CUBID_DAPP_ID,
+      dappId: process.env.CUBID_DAPP_ID!,
     },
   };
 }

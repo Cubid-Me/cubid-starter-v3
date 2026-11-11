@@ -86,9 +86,27 @@ const optionalEnv = [
   {
     name: "CUBID_DAPP_ID",
     scope: "Server-only",
-    usedFor: "Endpoints that require an explicit dapp id.",
+    usedFor: "Required for the protected server demo and webhook.",
     notes:
-      "Set it when your Cubid environment or API key is scoped by dapp id.",
+      "Use the dedicated demo app's ID from Cubid Admin.",
+  },
+  {
+    name: "CUBID_DEMO_SUBJECT / CUBID_DEMO_EMAIL",
+    scope: "Server-only",
+    usedFor: "Authorize one test identity for the credentialed reference flow.",
+    notes: "Bind the verified subject for this SIWC client to the same fixture's email.",
+  },
+  {
+    name: "CUBID_DEMO_RECOVERY_BUNDLE_ID / CUBID_DEMO_RECOVERY_PROVIDER_KEY",
+    scope: "Server-only",
+    usedFor: "Limit the recovery server helper to a disposable fixture.",
+    notes: "Use an enrolled test bundle; set the provider key only when needed.",
+  },
+  {
+    name: "CUBID_WEBHOOK_SECRET / CUBID_DEMO_DATABASE_URL",
+    scope: "Server-only",
+    usedFor: "Verify and store credential-status webhook events.",
+    notes: "Use the Cubid subscription secret and a dedicated Postgres inbox.",
   },
   {
     name: "NEXT_PUBLIC_CUBID_CLEARPASS_PAGE_ID",

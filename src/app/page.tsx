@@ -6,10 +6,9 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
-import { BrowserDemo } from "@/components/cubid/browser-demo";
 import { ServerMediatedSiwcPanel } from "@/components/cubid/siwc-panel";
 import { EnvReferencePanel } from "@/components/cubid/env-reference-panel";
-import { ServerDemo } from "@/components/cubid/server-demo";
+import { ReferenceDemos } from "@/components/cubid/reference-demos";
 
 const capabilities = [
   {
@@ -117,8 +116,7 @@ export default function Home() {
         <ServerMediatedSiwcPanel />
       </div>
       <div className="mx-auto grid max-w-7xl gap-6 px-6 py-8 lg:grid-cols-[0.95fr_1.05fr] lg:px-8">
-        <ServerDemo />
-        <BrowserDemo />
+        <ReferenceDemos />
       </div>
 
       <div className="mx-auto max-w-7xl px-6 pb-10 lg:px-8">

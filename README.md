@@ -91,13 +91,62 @@ OIDC variables separately.
 | ClearPass Verify | `NEXT_PUBLIC_CUBID_PASSPORT_BASE_URL`, `NEXT_PUBLIC_CUBID_CLEARPASS_PAGE_ID`, and an app-scoped Cubid ID |
 | Notification preferences | Browser sign-in plus `NEXT_PUBLIC_CUBID_PASSPORT_BASE_URL` |
 | Wallet recovery | `NEXT_PUBLIC_CUBID_PASSPORT_BASE_URL` and a recovery session ID from the server helper |
-| Server API demo | `CUBID_API_BASE_URL`, `CUBID_API_KEY` from [Cubid Admin](https://admin.cubid.me/), and optional `CUBID_DAPP_ID` |
+| Protected server API demo | `CUBID_API_BASE_URL`, `CUBID_API_KEY` from [Cubid Admin](https://admin.cubid.me/), `CUBID_DAPP_ID`, `CUBID_DEMO_SUBJECT`, and `CUBID_DEMO_EMAIL` |
+| Recovery server helper | Protected server API demo plus `CUBID_DEMO_RECOVERY_BUNDLE_ID` and, if needed, `CUBID_DEMO_RECOVERY_PROVIDER_KEY` |
+| Credential status webhook | `CUBID_DAPP_ID`, `CUBID_WEBHOOK_SECRET`, `CUBID_DEMO_DATABASE_URL`, and the example SQL schema |
 
 `NEXT_PUBLIC_*` settings can appear in the browser bundle. Never put a
 dapp API key, service-role key, recovery bundle, registration management
 token, or cookie key there. The server demo returns a safe setup response
-when credentials are missing. Add app-level authorization before exposing
-credentialed API operations to public users.
+when credentials are missing. The demo authorizes only one test identity,
+not a general audience. Use a dedicated demo dapp and a protected preview.
+
+## Run The Full Reference Flow
+
+1. In a protected preview, register separate public-web OIDC clients for
+   `/api/cubid/siwc/callback` (server) and `/auth/callback` (browser).
+   Use the exact HTTPS preview origin. Configure browser settings before
+   building. Never reuse the public site's client for the preview.
+2. Sign in with the designated test identity in the server SIWC panel.
+   Read its verified app-scoped `sub` from the session panel and configure
+   it as the server-only `CUBID_DEMO_SUBJECT` for this client. Set the email
+   of that same fixture as `CUBID_DEMO_EMAIL`. This is an explicit operator
+   binding, not email-based account linking or permission for arbitrary users.
+   After redeploying, clear the old starter session and sign in again.
+3. Click **Resolve test user**, then run identity, stamps and humanity score.
+   The stable app account ID derives from the verified issuer, client and
+   subject. The Cubid dapp user ID is separate and is bound to the short-lived
+   HttpOnly session after resolution. Follow-up requests contain only an
+   operation. Repeat after signing in again and compare the IDs.
+4. Configure a ClearPass page for the demo dapp. The resolved dapp user ID
+   populates the ClearPass launcher; complete the hosted check and rerun
+   stamps to see the resulting signal. Use **Browser sign-in with Cubid**,
+   then **Load preferences** to read the test account's channels and preferences.
+5. Use a disposable, already-enrolled recovery bundle for that dapp user.
+   Run **Recovery bundle status**, then **Start recovery release**. The
+   protected server helper hands the short-lived session to the hosted
+   launcher. Complete the hosted recovery steps with the test passkey
+   and recheck status. This starter does not call the material-returning
+   completion API, create wallets, or sign transactions.
+
+### Duplicate Accounts And Merge
+
+An app may submit a credential it holds without consent to learn whether
+it is listed. A status caused by the request prompts the user to merge
+through the Cubid-hosted link when available. Never look up or display the
+other account. The pinned SDK preserves the upstream status on `raw`; the
+starter reads only the allowlisted status, origin, and merge handoff.
+
+For the optional webhook, initialize a dedicated Postgres database with
+[`docs/credential-webhook.sql`](docs/credential-webhook.sql). Give the
+runtime role only the privileges it needs for the event inbox. Configure
+the subscription secret server-side and subscribe to
+`credential.status_changed` at `/api/cubid/webhooks` in Cubid Admin.
+The route verifies the timestamp and HMAC over the unmodified request
+body, accepts retries idempotently by dapp and event ID, and records
+pre-existing statuses in a durable notification queue. Use your app's
+notification worker to consume pending rows; this example does not send
+messages. Do not log the raw payload or signing headers.
 
 `CUBID_SIWC_COOKIE_SECRET` is required in production. Generate it with
 `openssl rand -hex 32`; keep it stable across instances. Development uses a
@@ -162,5 +211,12 @@ RS256 verification, session refresh/reset, redaction, and signature
 rejection. It does not use hosted credentials or prove real passkey login.
 The [shared release contract](docs/starter-acceptance.md) includes the manual
 hosted acceptance check. Run a production build with `pnpm start`.
+
+After deployment, run `pnpm smoke:hosted https://starter.cubid.me` (or
+manually dispatch **Starter hosted smoke**). It checks the live hostname,
+canonical UI and route contract, exact callback, PKCE, launch trace redaction
+and safe callback rejection. It does not authenticate a user or use secrets.
+Use the checked-in Vercel build settings and verify the custom hostname
+after promotion; a manually assigned alias may still point to the old build.
 
 Licensed under [Apache-2.0](LICENSE), matching the public Cubid SDK.

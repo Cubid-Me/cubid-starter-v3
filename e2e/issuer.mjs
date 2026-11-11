@@ -20,6 +20,8 @@ const encode = (value) =>
   Buffer.from(JSON.stringify(value)).toString("base64url");
 const subject = "test-pairwise-subject";
 const accessToken = "fixture-access-token-not-for-display";
+const dappUserId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+let registered = false;
 
 function jwt(claims, invalidSignature) {
   const input = `${encode({ alg: "RS256", kid: jwk.kid })}.${encode(claims)}`;
@@ -138,6 +140,42 @@ createServer(async (request, response) => {
       sub: subject,
       email: "private-fixture@example.test",
       name: "Private Fixture",
+    });
+  }
+  if (/^\/api\/v[23]\//.test(url.pathname) && request.method === "POST") {
+    let raw = "";
+    for await (const chunk of request) {
+      raw += chunk;
+      if (raw.length > 8192) return json({ error: "invalid_request" }, 400);
+    }
+    let body;
+    try { body = JSON.parse(raw); } catch { return json({ error: "invalid_request" }, 400); }
+    if ((body.apikey ?? body.api_key) !== "fixture-dapp-key" || String(body.dapp_id) !== "42") {
+      return json({ error: "not_authorized" }, 401);
+    }
+    if (url.pathname === "/api/v2/create_user" && body.email === "private-fixture@example.test") {
+      const isNew = !registered;
+      registered = true;
+      return json({
+        user_id: dappUserId,
+        is_new_app_user: isNew,
+        credential_status: {
+          status: "greylisted", origin: "this_request",
+          merge: { available: true, url: "https://login.cubid.me/merge?credential_type=email" },
+          unrelatedAccount: "private-other-account@example.test",
+        },
+      });
+    }
+    if ((body.user_id ?? body.dapp_user_uuid) !== dappUserId) return json({ error: "not_authorized" }, 403);
+    if (url.pathname === "/api/v2/identity/fetch_identity") return json({ stamp_details: [] });
+    if (url.pathname === "/api/v2/identity/fetch_stamps") return json({ all_stamps: [] });
+    if (url.pathname === "/api/v2/score/fetch_score") return json({ cubid_score: 72 });
+    if (body.recovery_bundle_id !== "rw_bundle_fixture") return json({ error: "not_authorized" }, 403);
+    if (url.pathname === "/api/v3/recovery-bundles/status") return json({
+      data: { recovery_bundle_id: "rw_bundle_fixture", status: "active" },
+    });
+    if (url.pathname === "/api/v3/recovery-bundles/release/start") return json({
+      data: { recovery_bundle_id: "rw_bundle_fixture", recovery_session_id: "rw_release_fixture", status: "pending" },
     });
   }
   return json({ error: "not_found" }, 404);

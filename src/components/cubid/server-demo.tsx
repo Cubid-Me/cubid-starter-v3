@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { DatabaseZap, LoaderCircle, Play } from "lucide-react";
+import { asRecord, readCredentialStatus } from "@/lib/cubid/credential-status";
 
 type Operation =
   | "ensure-user"
@@ -28,12 +29,12 @@ type DemoState =
   | { result: unknown; status: "success" }
   | { result: unknown; status: "error" };
 
-export function ServerDemo() {
+export function ServerDemo({ onUserResolved, onRecoveryStarted }: {
+  onUserResolved: (userId: string) => void;
+  onRecoveryStarted: (sessionId: string) => void;
+}) {
   const [operation, setOperation] = useState<FollowUpOperation>("identity");
-  const [email, setEmail] = useState("demo@example.com");
   const [userId, setUserId] = useState("");
-  const [recoveryBundleId, setRecoveryBundleId] = useState("");
-  const [providerKey, setProviderKey] = useState("");
   const [registrationState, setRegistrationState] = useState<DemoState>({
     status: "idle",
   });
@@ -42,65 +43,54 @@ export function ServerDemo() {
   });
   const [isPending, startTransition] = useTransition();
   const registrationRequestBody = {
-    email,
     operation: "ensure-user",
   };
-  const followUpRequestBody = {
-    operation,
-    providerKey,
-    recoveryBundleId,
-    userId,
-  };
+  const followUpRequestBody = { operation };
+  const credentialStatus = registrationState.status === "success"
+    ? readCredentialStatus(asRecord(asRecord(registrationState.result)?.result)?.credentialStatus)
+    : null;
 
-  function registerUser() {
-    startTransition(async () => {
+  async function submit(body: { operation: Operation }) {
+    try {
       const response = await fetch("/api/cubid/server-demo", {
-        body: JSON.stringify(registrationRequestBody),
+        body: JSON.stringify(body),
         headers: { "content-type": "application/json" },
         method: "POST",
       });
-      const result = (await response.json()) as unknown;
-      const nextState = {
-        result,
-        status: response.ok ? "success" : "error",
-      } satisfies DemoState;
+      return { status: response.ok ? "success" : "error", result: await response.json() as unknown } satisfies DemoState;
+    } catch {
+      return { status: "error", result: { error: "request_failed" } } satisfies DemoState;
+    }
+  }
 
+  function registerUser() {
+    startTransition(async () => {
+      const nextState = await submit({ operation: "ensure-user" });
       setRegistrationState(nextState);
-
-      if (
-        response.ok &&
-        typeof result === "object" &&
-        result !== null &&
-        "result" in result &&
-        typeof result.result === "object" &&
-        result.result !== null &&
-        "userId" in result.result &&
-        typeof result.result.userId === "string"
-      ) {
-        setUserId(result.result.userId);
+      const id = asRecord(asRecord(nextState.result)?.result)?.userId;
+      if (nextState.status === "success" && typeof id === "string") {
+        setUserId(id);
+        onUserResolved(id);
       }
     });
   }
 
   function runFollowUpCall() {
     startTransition(async () => {
-      const response = await fetch("/api/cubid/server-demo", {
-        body: JSON.stringify(followUpRequestBody),
-        headers: { "content-type": "application/json" },
-        method: "POST",
-      });
-      const result = (await response.json()) as unknown;
-
-      setFollowUpState({
-        result,
-        status: response.ok ? "success" : "error",
-      });
+      const nextState = await submit(followUpRequestBody);
+      const response = asRecord(nextState.result);
+      const payload = asRecord(response?.result);
+      if (nextState.status === "success" && operation === "start-recovery-release" &&
+          typeof payload?.recoverySessionId === "string") {
+        onRecoveryStarted(payload.recoverySessionId);
+        setFollowUpState({ ...nextState, result: { ...response, result: {
+          ...payload, recoverySessionId: "[sent to recovery panel]",
+        } } });
+      } else {
+        setFollowUpState(nextState);
+      }
     });
   }
-
-  const needsRecovery =
-    operation === "recovery-status" ||
-    operation === "start-recovery-release";
 
   return (
     <section className="min-w-0 rounded-lg border border-[#d9ddd2] bg-white p-5 shadow-sm">
@@ -129,22 +119,11 @@ export function ServerDemo() {
                 Register or resolve a user
               </h3>
               <p className="mt-1 text-xs leading-5 text-[#596456]">
-                Send an email to <code>ensureUserByEmail</code> and capture the
-                returned app-scoped Cubid id.
+                Sign in with the designated test identity to resolve its
+                server-configured email to an app-scoped Cubid ID.
               </p>
             </div>
           </div>
-          <label className="grid gap-2 text-sm font-medium">
-            Email
-            <input
-              className="h-11 rounded-md border border-[#cfd6c7] px-3 text-sm outline-none focus:border-[#1f6f50]"
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="person@example.com"
-              type="email"
-              value={email}
-            />
-          </label>
-
           <button
             className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-md bg-[#1f6f50] px-4 text-sm font-semibold text-white transition hover:bg-[#18593f] disabled:cursor-not-allowed disabled:bg-[#a8b6a1]"
             disabled={isPending}
@@ -160,8 +139,17 @@ export function ServerDemo() {
             ) : (
               <Play size={17} aria-hidden="true" />
             )}
-            Register user
+            Resolve test user
           </button>
+          {credentialStatus?.origin === "this_request" && credentialStatus.status !== "clean" ? (
+            <div role="status" className="mt-4 rounded-md border border-[#d9c08a] bg-[#fff9ed] p-3 text-sm">
+              <p>This email is already linked to another Cubid account. Merge your accounts?</p>
+              {credentialStatus.merge.url ? (
+                <a className="mt-2 inline-block underline" href={credentialStatus.merge.url}
+                  target="_blank" rel="noreferrer">Open Cubid account merge</a>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         <div className="rounded-md border border-[#dce2d6] p-4">
@@ -201,38 +189,15 @@ export function ServerDemo() {
             Cubid app-scoped user id
             <input
               className="h-11 rounded-md border border-[#cfd6c7] px-3 text-sm outline-none focus:border-[#1f6f50]"
-              onChange={(event) => setUserId(event.target.value)}
-              placeholder="usr_..."
+              readOnly
+              placeholder="Not resolved"
               value={userId}
             />
           </label>
 
-          {needsRecovery ? (
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <label className="grid gap-2 text-sm font-medium">
-                Recovery bundle id
-                <input
-                  className="h-11 rounded-md border border-[#cfd6c7] px-3 text-sm outline-none focus:border-[#1f6f50]"
-                  onChange={(event) => setRecoveryBundleId(event.target.value)}
-                  placeholder="optional exact bundle"
-                  value={recoveryBundleId}
-                />
-              </label>
-              <label className="grid gap-2 text-sm font-medium">
-                Provider key
-                <input
-                  className="h-11 rounded-md border border-[#cfd6c7] px-3 text-sm outline-none focus:border-[#1f6f50]"
-                  onChange={(event) => setProviderKey(event.target.value)}
-                  placeholder="optional provider"
-                  value={providerKey}
-                />
-              </label>
-            </div>
-          ) : null}
-
           <button
             className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-md bg-[#1f6f50] px-4 text-sm font-semibold text-white transition hover:bg-[#18593f] disabled:cursor-not-allowed disabled:bg-[#a8b6a1]"
-            disabled={isPending}
+            disabled={isPending || !userId}
             onClick={runFollowUpCall}
             type="button"
           >
@@ -283,7 +248,7 @@ export function ServerDemo() {
             </div>
             <div className="mt-2 text-xs leading-5 text-[#596456]">
               Reads <code>CUBID_API_BASE_URL</code>, <code>CUBID_API_KEY</code>,
-              and optional <code>CUBID_DAPP_ID</code> only inside the API route.
+              and <code>CUBID_DAPP_ID</code> only inside the API route.
             </div>
           </div>
         </div>
@@ -336,7 +301,7 @@ export function ServerDemo() {
             }`}
           >
             {registrationState.status === "idle"
-              ? "Register a user to get their Cubid id."
+              ? "Resolve the test user to get their Cubid ID."
               : JSON.stringify(registrationState.result, null, 2)}
           </pre>
         </div>

@@ -83,6 +83,7 @@ export type SiwcDemoTransaction = {
 
 export type SiwcDemoSession = {
   app?: { accountId: string };
+  demoUserId?: string;
   authenticatedAt: string;
   claims: CubidIdTokenClaims | null;
   clientId: string;
