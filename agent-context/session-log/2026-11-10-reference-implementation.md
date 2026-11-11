@@ -7,3 +7,9 @@
 - Credential lifecycle: Allowlist merge handoffs from the SDK's raw result. Add a v3 webhook receiver with raw-body HMAC, freshness checks and a Postgres event inbox with idempotent notification queueing.
 - Validation: Node 24 lint, typecheck, 38 unit tests, build and five Chromium tests passed. Expanded loopback test verifies repeat resolution, identity/stamps/score, recovery status and release start, request ownership and merge-prompt redaction. The hosted smoke passed against the existing production SIWC deployment. Webhook signature/validation and store handoff passed unit tests; Postgres runtime and real delivery are pending.
 - Pending: Dedicated demo dapp, ClearPass page, disposable recovery bundle, and test-only webhook subscription/storage. Admin access requires the operator to sign in. Production configuration remains unchanged.
+
+## Preview And Comms Follow-up
+
+- Prepared the protected `cubid-starter-v3-reference.vercel.app` alias with separate server and browser public-web clients and exact callbacks. Anonymous access required Vercel sign-in. No dapp key or fixture credentials were added.
+- Replaced the Vercel project's obsolete install script with `pnpm install --frozen-lockfile`; read back the setting and confirmed `starter.cubid.me` still points to its previous production deployment.
+- Passport notification API returned a missing Firebase bearer response without an origin and rejected the preview origin. The starter no longer sends its SIWC token to that API. The standalone panel links to Passport; the SDK example accepts an explicit Passport token provider from an approved host. Direct hosted comms requires Passport-supported user auth and origin access.

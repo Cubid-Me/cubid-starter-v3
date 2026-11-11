@@ -6,6 +6,8 @@ test("resolves the same protected user across sign-ins and scopes follow-up call
     data, headers: { origin },
   });
   await page.goto("/#siwc");
+  await expect(page.getByText("A Cubid Passport session is required.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Load preferences" })).toHaveCount(0);
   expect((await post({ operation: "ensure-user" })).status()).toBe(401);
   const panel = page.locator("#siwc");
   const signIn = async () => {

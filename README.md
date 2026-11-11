@@ -89,7 +89,7 @@ OIDC variables separately.
 | Server-mediated SIWC | `CUBID_SIWC_ISSUER_URL`, `CUBID_SIWC_CLIENT_ID`, and the exact `CUBID_SIWC_REDIRECT_URI` |
 | Browser sign-in | `NEXT_PUBLIC_CUBID_ISSUER_URL`, `NEXT_PUBLIC_CUBID_OIDC_CLIENT_ID`, `NEXT_PUBLIC_CUBID_REDIRECT_URI` |
 | ClearPass Verify | `NEXT_PUBLIC_CUBID_PASSPORT_BASE_URL`, `NEXT_PUBLIC_CUBID_CLEARPASS_PAGE_ID`, and an app-scoped Cubid ID |
-| Notification preferences | Browser sign-in plus `NEXT_PUBLIC_CUBID_PASSPORT_BASE_URL` |
+| Notification preferences | Passport-authenticated session provider and an origin permitted by Passport; otherwise the starter links to hosted Passport |
 | Wallet recovery | `NEXT_PUBLIC_CUBID_PASSPORT_BASE_URL` and a recovery session ID from the server helper |
 | Protected server API demo | `CUBID_API_BASE_URL`, `CUBID_API_KEY` from [Cubid Admin](https://admin.cubid.me/), `CUBID_DAPP_ID`, `CUBID_DEMO_SUBJECT`, and `CUBID_DEMO_EMAIL` |
 | Recovery server helper | Protected server API demo plus `CUBID_DEMO_RECOVERY_BUNDLE_ID` and, if needed, `CUBID_DEMO_RECOVERY_PROVIDER_KEY` |
@@ -120,14 +120,24 @@ not a general audience. Use a dedicated demo dapp and a protected preview.
    operation. Repeat after signing in again and compare the IDs.
 4. Configure a ClearPass page for the demo dapp. The resolved dapp user ID
    populates the ClearPass launcher; complete the hosted check and rerun
-   stamps to see the resulting signal. Use **Browser sign-in with Cubid**,
-   then **Load preferences** to read the test account's channels and preferences.
+   stamps to see the resulting signal. Test **Browser sign-in with Cubid**
+   separately from the server flow.
 5. Use a disposable, already-enrolled recovery bundle for that dapp user.
    Run **Recovery bundle status**, then **Start recovery release**. The
    protected server helper hands the short-lived session to the hosted
    launcher. Complete the hosted recovery steps with the test passkey
    and recheck status. This starter does not call the material-returning
    completion API, create wallets, or sign transactions.
+
+### Notification Channels And Preferences
+
+`@cubid/comms` expects a Passport user session, not the access token from
+either SIWC panel. The standalone starter links to hosted Passport. When
+embedding the example in an app that already has a supported Passport
+session integration, pass its short-lived token provider to
+[`PassportCommsDemo`](src/components/cubid/browser-demo.tsx). Passport must
+permit the app origin. This component only reads redacted metadata and
+does not ask users to paste or store tokens.
 
 ### Duplicate Accounts And Merge
 
