@@ -60,3 +60,22 @@ local tests do not establish hosted passkey, ClearPass or recovery acceptance.
   `starter.cubid.me` remains on `dpl_AzCfNwzqjfLYvdCLcP1d63SyGURy`.
   Main remains `b76544ffd4831411e275182c6aa80932b0bd6183`. No deployment,
   alias, registered client, environment setting or credential change authorized.
+
+### PR 9 Review Follow-up
+
+- Initial CI passed on `0d1698c`; marked ready exactly once. Automatic Codex
+  review completed with one P2: a trailing slash accepted by discovery could
+  fail the protected fixture's issuer comparison/account-ID hash.
+- Reproduced the issue with three failing regression cases before fixing it.
+  Reuse discovery's issuer normalization for fixture comparison and hashing;
+  retain the exact discovered issuer in the transaction so callback `iss`
+  validation remains strict and consistent with signed-token validation.
+- Add five fixture-binding tests, including distinct-issuer rejection. Configure
+  the signed-issuer browser suite with a trailing-slash issuer to exercise
+  the real start/callback and protected API flow through this edge case.
+- No new review request after the fix; reply/resolve the original thread and
+  require green CI on the fix commit before merge. Production boundary unchanged.
+- Fix validation: Node 24 lint, typecheck, all 52 unit tests, production build
+  and all seven browser tests passed. The browser flow includes strict callback
+  `iss`, RS256 verification and successful protected user/score/recovery helpers
+  with the trailing-slash configuration. Client canary scan remains clean.

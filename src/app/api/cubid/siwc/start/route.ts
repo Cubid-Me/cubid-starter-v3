@@ -68,7 +68,7 @@ export async function GET(request: NextRequest) {
 
     setTransactionCookie(response, request, {
       codeVerifier: pkce.codeVerifier,
-      issuer: config.issuer,
+      issuer: discovery.issuer,
       nonce,
       redirectUri: config.redirectUri,
       state,

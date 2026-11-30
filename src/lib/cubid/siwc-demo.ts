@@ -455,7 +455,7 @@ export function assertSiwcDiscoveryIssuer(
   configuredIssuer: string,
   discoveryIssuer: string,
 ): void {
-  if (normalizeIssuer(configuredIssuer) !== normalizeIssuer(discoveryIssuer)) {
+  if (normalizeSiwcIssuer(configuredIssuer) !== normalizeSiwcIssuer(discoveryIssuer)) {
     throw new CubidAuthError(
       "Cubid discovery metadata did not match the configured issuer.",
       {
@@ -522,7 +522,7 @@ function readCookiePayload<T>(
   }
 }
 
-function normalizeIssuer(value: string): string {
+export function normalizeSiwcIssuer(value: string): string {
   const url = new URL(value);
   url.hash = "";
   url.search = "";

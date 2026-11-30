@@ -4,6 +4,7 @@ import { asRecord, readCredentialStatus } from "@/lib/cubid/credential-status";
 import { getReferenceFixture, referenceAccountId } from "@/lib/cubid/reference-account";
 import { createServerCubidClient } from "@/lib/cubid/server";
 import {
+  assertSiwcDiscoveryIssuer,
   getSiwcDemoConfig,
   getSiwcRequestOrigin,
   readSessionCookie,
@@ -45,7 +46,12 @@ export async function POST(request: NextRequest) {
   if (!session || session.expiresAt === null || session.expiresAt <= Date.now()) {
     return json({ ok: false, error: "sign_in_required" }, 401);
   }
-  if (session.issuer !== siwc.issuer || session.clientId !== siwc.clientId ||
+  try {
+    assertSiwcDiscoveryIssuer(siwc.issuer, session.issuer);
+  } catch {
+    return json({ ok: false, error: "fixture_not_allowed" }, 403);
+  }
+  if (session.clientId !== siwc.clientId ||
       session.subject !== fixture.subject ||
       session.app?.accountId !== referenceAccountId(siwc.issuer, siwc.clientId, fixture.subject)) {
     return json({ ok: false, error: "fixture_not_allowed" }, 403);

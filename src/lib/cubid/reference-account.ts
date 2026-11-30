@@ -2,6 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import type { SiwcCallbackOptions } from "./siwc-callback";
+import { normalizeSiwcIssuer } from "./siwc-demo";
 
 export function getReferenceFixture() {
   const subject = process.env.CUBID_DEMO_SUBJECT?.trim();
@@ -11,7 +12,7 @@ export function getReferenceFixture() {
 
 export function referenceAccountId(issuer: string, clientId: string, subject: string) {
   return createHash("sha256")
-    .update(JSON.stringify([issuer, clientId, subject]))
+    .update(JSON.stringify([normalizeSiwcIssuer(issuer), clientId, subject]))
     .digest("base64url");
 }
 

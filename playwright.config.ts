@@ -17,7 +17,8 @@ export default defineConfig({
       command: "pnpm start --hostname 127.0.0.1 --port 4301",
       url: app,
       env: {
-        CUBID_SIWC_ISSUER_URL: issuer,
+        // Discovery/callback use the canonical issuer without this optional slash.
+        CUBID_SIWC_ISSUER_URL: `${issuer}/`,
         CUBID_SIWC_CLIENT_ID: "starter-e2e",
         CUBID_SIWC_REDIRECT_URI: `${app}/api/cubid/siwc/callback`,
         CUBID_SIWC_COOKIE_SECRET: randomBytes(32).toString("hex"),
