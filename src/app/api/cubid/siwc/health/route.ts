@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
+import { cubidDefaults, nonBlank } from "@/lib/cubid/config";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   const origin =
-    process.env.CUBID_SIWC_LOGIN_BASE_URL ?? "https://login.cubid.me";
+    nonBlank(process.env.CUBID_SIWC_LOGIN_BASE_URL) ?? cubidDefaults.loginBaseUrl;
   try {
     const url = new URL("/api/health", origin);
     const response = await fetch(url, {

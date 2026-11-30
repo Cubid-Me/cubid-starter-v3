@@ -10,6 +10,7 @@ import { deflateRawSync, inflateRawSync } from "node:zlib";
 import type { CubidIdTokenClaims, CubidUserInfo } from "@cubid/auth";
 import { CubidAuthError } from "@cubid/auth";
 import type { NextRequest, NextResponse } from "next/server";
+import { cubidDefaults, nonBlank } from "./config";
 
 export const siwcDemoCookies = {
   returnTo: "cubid_siwc_return_to",
@@ -83,6 +84,7 @@ export type SiwcDemoTransaction = {
 
 export type SiwcDemoSession = {
   app?: { accountId: string };
+  demoUserId?: string;
   authenticatedAt: string;
   claims: CubidIdTokenClaims | null;
   clientId: string;
@@ -135,15 +137,15 @@ export function getSiwcRequestOrigin(request: NextRequest): string {
 
 export function getSiwcDemoConfig(request: NextRequest): SiwcDemoConfig {
   const issuer =
-    process.env.CUBID_SIWC_ISSUER_URL ??
-    process.env.NEXT_PUBLIC_CUBID_ISSUER_URL;
+    nonBlank(process.env.CUBID_SIWC_ISSUER_URL) ??
+    nonBlank(process.env.NEXT_PUBLIC_CUBID_ISSUER_URL) ?? cubidDefaults.issuer;
   const clientId =
-    process.env.CUBID_SIWC_CLIENT_ID ??
-    process.env.NEXT_PUBLIC_CUBID_OIDC_CLIENT_ID;
+    nonBlank(process.env.CUBID_SIWC_CLIENT_ID) ??
+    nonBlank(process.env.NEXT_PUBLIC_CUBID_OIDC_CLIENT_ID);
   const redirectUri =
-    process.env.CUBID_SIWC_REDIRECT_URI ??
+    nonBlank(process.env.CUBID_SIWC_REDIRECT_URI) ??
     `${getSiwcRequestOrigin(request)}/api/cubid/siwc/callback`;
-  const scope = (process.env.CUBID_SIWC_SCOPE ?? "openid profile email")
+  const scope = (nonBlank(process.env.CUBID_SIWC_SCOPE) ?? cubidDefaults.scope)
     .split(/\s+/u)
     .filter(Boolean);
   const requiredConfigFields = [
@@ -453,7 +455,7 @@ export function assertSiwcDiscoveryIssuer(
   configuredIssuer: string,
   discoveryIssuer: string,
 ): void {
-  if (normalizeIssuer(configuredIssuer) !== normalizeIssuer(discoveryIssuer)) {
+  if (normalizeSiwcIssuer(configuredIssuer) !== normalizeSiwcIssuer(discoveryIssuer)) {
     throw new CubidAuthError(
       "Cubid discovery metadata did not match the configured issuer.",
       {
@@ -520,7 +522,7 @@ function readCookiePayload<T>(
   }
 }
 
-function normalizeIssuer(value: string): string {
+export function normalizeSiwcIssuer(value: string): string {
   const url = new URL(value);
   url.hash = "";
   url.search = "";

@@ -10,7 +10,10 @@ import {
   useCubidAuth,
 } from "@cubid/auth-react";
 import { ClearPassVerifyButton } from "@cubid/react";
+import { buildHostedRecoveryUrl } from "@cubid/wallet-recovery";
 import { CubidRecoveryLaunchButton } from "@cubid/wallet-recovery-react";
+import { getPublicCubidConfig } from "@/lib/cubid/config";
+import { useBrowserCubidConfig } from "@/hooks/use-browser-cubid-config";
 import {
   Bell,
   CheckCircle2,
@@ -21,19 +24,17 @@ import {
   LogIn,
 } from "lucide-react";
 
-const publicConfig = {
-  clearPassPageId: process.env.NEXT_PUBLIC_CUBID_CLEARPASS_PAGE_ID ?? "",
-  clientId: process.env.NEXT_PUBLIC_CUBID_OIDC_CLIENT_ID ?? "",
-  issuer: process.env.NEXT_PUBLIC_CUBID_ISSUER_URL ?? "",
-  passportBaseUrl: process.env.NEXT_PUBLIC_CUBID_PASSPORT_BASE_URL ?? "",
-  redirectUri: process.env.NEXT_PUBLIC_CUBID_REDIRECT_URI ?? "",
-};
+const publicConfig = getPublicCubidConfig();
 
 const panelClass = "rounded-lg border border-[#dce2d6] p-4";
 
-export function BrowserDemo() {
+export function BrowserDemo({ resolvedUserId, recoverySessionId }: {
+  resolvedUserId: string;
+  recoverySessionId: string;
+}) {
+  const authConfig = useBrowserCubidConfig();
   const authReady = Boolean(
-    publicConfig.issuer && publicConfig.clientId && publicConfig.redirectUri,
+    authConfig.issuer && authConfig.clientId && authConfig.redirectUri,
   );
   return (
     <section className="min-w-0 rounded-lg border border-[#d9ddd2] bg-white p-5 shadow-sm">
@@ -45,9 +46,9 @@ export function BrowserDemo() {
         {authReady ? (
           <CubidAuthProvider
             autoUserInfo
-            clientId={publicConfig.clientId}
-            issuer={publicConfig.issuer}
-            redirectUri={publicConfig.redirectUri}
+            clientId={authConfig.clientId}
+            issuer={authConfig.issuer}
+            redirectUri={authConfig.redirectUri}
             scope={["openid", "profile", "email"]}
           >
             <BrowserIdentityDemo />
@@ -55,17 +56,12 @@ export function BrowserDemo() {
         ) : (
           <CapabilitySetup
             name="Browser sign-in"
-            settings="NEXT_PUBLIC_CUBID_ISSUER_URL, NEXT_PUBLIC_CUBID_OIDC_CLIENT_ID, NEXT_PUBLIC_CUBID_REDIRECT_URI"
+            settings="NEXT_PUBLIC_CUBID_OIDC_CLIENT_ID; register this origin's /auth/callback"
           />
         )}
-        {!authReady ? (
-          <CapabilitySetup
-            name="Notification preferences"
-            settings="Browser sign-in and NEXT_PUBLIC_CUBID_PASSPORT_BASE_URL"
-          />
-        ) : null}
-        <ClearPassDemo />
-        <RecoveryDemo />
+        <PassportCommsDemo passportOrigin={publicConfig.passportBaseUrl} />
+        <ClearPassDemo resolvedUserId={resolvedUserId} />
+        <RecoveryDemo issuedSessionId={recoverySessionId} />
       </div>
     </section>
   );
@@ -88,29 +84,23 @@ function CapabilitySetup({
   );
 }
 
-function BrowserIdentityDemo() {
-  const auth = useCubidAuth();
+export function PassportCommsDemo({ passportOrigin, getPassportAccessToken }: {
+  passportOrigin: string;
+  getPassportAccessToken?: () => Promise<string>;
+}) {
   const [commsState, setCommsState] = useState<{
     result: unknown;
     status: "idle" | "loading" | "success" | "error";
   }>({ result: null, status: "idle" });
   const [isPending, startTransition] = useTransition();
   function loadCommsProfile() {
-    const accessToken = auth.session?.accessToken;
-    if (!accessToken) {
-      setCommsState({
-        result: "Sign in before loading notification preferences.",
-        status: "error",
-      });
-      return;
-    }
-
+    if (!getPassportAccessToken) return;
     setCommsState({ result: null, status: "loading" });
     startTransition(async () => {
       try {
         const client = createCubidCommsClient({
-          accessToken,
-          baseUrl: publicConfig.passportBaseUrl,
+          accessToken: await getPassportAccessToken(),
+          baseUrl: passportOrigin,
         });
         const [channels, preferences] = await Promise.all([
           client.channels.list(),
@@ -146,7 +136,43 @@ function BrowserIdentityDemo() {
   }
 
   return (
-    <>
+    <div className={panelClass}>
+      <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold">
+        <Bell size={16} aria-hidden="true" />
+        Notification channels and preferences
+      </h3>
+      {!passportOrigin || !getPassportAccessToken ? (
+        <div>
+          <p className="text-sm text-[#596456]">A Cubid Passport session is required.</p>
+          {passportOrigin ? (
+            <a href={passportOrigin} target="_blank" rel="noreferrer"
+              className="mt-2 inline-block text-sm font-medium underline">Open Cubid Passport</a>
+          ) : null}
+        </div>
+      ) : (
+        <>
+          <button
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[#cfd6c7] bg-white px-4 text-sm font-semibold text-[#1d2a1e] disabled:cursor-not-allowed"
+            disabled={isPending} onClick={loadCommsProfile} type="button"
+          >
+            {isPending ? <LoaderCircle className="animate-spin" size={16} aria-hidden="true" />
+              : <Bell size={16} aria-hidden="true" />}
+            Load preferences
+          </button>
+          {commsState.status !== "idle" && (
+            <pre role="status" className="mt-3 max-h-56 overflow-auto rounded-md border p-3 text-xs leading-5">
+              {commsState.status === "loading" ? "Loading preferences" : JSON.stringify(commsState.result, null, 2)}
+            </pre>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function BrowserIdentityDemo() {
+  const auth = useCubidAuth();
+  return (
       <div className="rounded-lg border border-[#dce2d6] bg-[#f8faf6] p-4">
         <div className="flex flex-wrap items-center gap-3">
           {auth.isAuthenticated ? (
@@ -186,53 +212,12 @@ function BrowserIdentityDemo() {
           )}
         </pre>
       </div>
-      {publicConfig.passportBaseUrl ? (
-        <div className="rounded-lg border border-[#dce2d6] p-4">
-          <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
-            <Bell size={16} aria-hidden="true" />
-            Notification channels and preferences
-          </div>
-          <button
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[#cfd6c7] bg-white px-4 text-sm font-semibold text-[#1d2a1e] transition hover:bg-[#eef3eb] disabled:cursor-not-allowed disabled:text-[#8a9585]"
-            disabled={isPending || !auth.session?.accessToken}
-            onClick={loadCommsProfile}
-            type="button"
-          >
-            {commsState.status === "loading" ? (
-              <LoaderCircle
-                className="animate-spin"
-                size={16}
-                aria-hidden="true"
-              />
-            ) : (
-              <Bell size={16} aria-hidden="true" />
-            )}
-            Load preferences
-          </button>
-          <pre
-            className={`mt-3 max-h-56 overflow-auto rounded-md border p-3 text-xs leading-5 ${
-              commsState.status === "error"
-                ? "border-[#e0b7ad] bg-[#fff7f5] text-[#713022]"
-                : "border-[#dce2d6] bg-[#f8faf6] text-[#263026]"
-            }`}
-          >
-            {!auth.session?.accessToken || commsState.status === "idle"
-              ? "Sign in with the browser demo to read notification preferences."
-              : JSON.stringify(commsState.result, null, 2)}
-          </pre>
-        </div>
-      ) : (
-        <CapabilitySetup
-          name="Notification preferences"
-          settings="NEXT_PUBLIC_CUBID_PASSPORT_BASE_URL"
-        />
-      )}
-    </>
   );
 }
 
-function ClearPassDemo() {
-  const [userId, setUserId] = useState("");
+function ClearPassDemo({ resolvedUserId }: { resolvedUserId: string }) {
+  const [manualId, setManualId] = useState<string | null>(null);
+  const userId = resolvedUserId || manualId || "";
   if (!publicConfig.clearPassPageId || !publicConfig.passportBaseUrl) {
     return (
       <CapabilitySetup
@@ -259,7 +244,8 @@ function ClearPassDemo() {
         <input
           className="h-11 rounded-md border border-[#cfd6c7] px-3 text-sm"
           value={userId}
-          onChange={(event) => setUserId(event.target.value)}
+          readOnly={Boolean(resolvedUserId)}
+          onChange={(event) => setManualId(event.target.value)}
         />
       </label>
       {hostedUrl ? (
@@ -284,8 +270,9 @@ function ClearPassDemo() {
   );
 }
 
-function RecoveryDemo() {
-  const [recoverySessionId, setRecoverySessionId] = useState("");
+function RecoveryDemo({ issuedSessionId }: { issuedSessionId: string }) {
+  const [manualSessionId, setManualSessionId] = useState("");
+  const recoverySessionId = issuedSessionId || manualSessionId.trim();
   if (!publicConfig.passportBaseUrl) {
     return (
       <CapabilitySetup
@@ -294,29 +281,43 @@ function RecoveryDemo() {
       />
     );
   }
+  let hostedUrl: string | null = null;
+  try {
+    if (recoverySessionId) hostedUrl = buildHostedRecoveryUrl({
+      passportOrigin: publicConfig.passportBaseUrl,
+      recoverySessionId,
+    });
+  } catch {
+    // Keep an invalid manual session from enabling either launcher.
+  }
   return (
     <div className="rounded-lg border border-[#dce2d6] p-4">
       <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
         <KeyRound size={16} aria-hidden="true" />
         Hosted recoverable-wallet recovery
       </div>
+      {issuedSessionId ? <p role="status" className="text-sm">Recovery session ready</p> : (
       <label className="grid gap-2 text-sm font-medium">
         Recovery session id from the server helper
         <input
           className="h-11 rounded-md border border-[#cfd6c7] px-3 text-sm outline-none focus:border-[#1f6f50]"
-          onChange={(event) => setRecoverySessionId(event.target.value)}
+          onChange={(event) => setManualSessionId(event.target.value)}
           placeholder="rw_release_..."
-          value={recoverySessionId}
+          value={manualSessionId}
         />
-      </label>
+      </label>)}
       <CubidRecoveryLaunchButton
         className="mt-3 inline-flex h-10 items-center justify-center gap-2 rounded-md bg-[#1f6f50] px-4 text-sm font-semibold text-white transition hover:bg-[#18593f] disabled:cursor-not-allowed disabled:bg-[#a8b6a1]"
-        disabled={!recoverySessionId.trim()}
+        disabled={!hostedUrl}
         passportOrigin={publicConfig.passportBaseUrl}
         recoverySessionId={recoverySessionId}
       >
         Open recovery flow
       </CubidRecoveryLaunchButton>
+      {hostedUrl ? (
+        <a href={hostedUrl} target="_blank" rel="noreferrer"
+          className="ml-3 inline-block text-sm underline">Open hosted recovery URL</a>
+      ) : null}
     </div>
   );
 }

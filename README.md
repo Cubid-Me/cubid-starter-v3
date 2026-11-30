@@ -34,13 +34,42 @@ from its checkout. No sibling SDK checkout is required.
 
 Open [localhost:3000](http://localhost:3000). Missing Cubid configuration
 does not prevent the starter from running. For another port, use
-`pnpm dev --port 3001` and register the exact corresponding callback URI.
+`pnpm dev --port 3001` and register both exact corresponding callback URIs.
+The starter derives callback URLs from the current origin, including its port.
+Keep existing `.env.local` files: `cp -n` does not overwrite credentials.
+
+## App Values And Safe Defaults
+
+The main [`.env.example`](.env.example) has seven settings. Two public
+service URLs are pre-populated and also defaulted in code. The other values
+belong to your app; there are no shared credentials or fixture IDs.
+
+| Variable | Required for | Default / where to find your value |
+| --- | --- | --- |
+| `NEXT_PUBLIC_CUBID_ISSUER_URL` | Both sign-in demos | `https://id.cubid.me`; change only for another issuer |
+| `NEXT_PUBLIC_CUBID_PASSPORT_BASE_URL` | Hosted flows and server API origin | `https://passport.cubid.me`; change only for another Cubid deployment |
+| `NEXT_PUBLIC_CUBID_OIDC_CLIENT_ID` | Both sign-in demos | The `client_id` from issuer registration below, not your dapp ID |
+| `CUBID_SIWC_COOKIE_SECRET` | Production server SIWC; recommended locally | Generate your own with `openssl rand -hex 32`; keep stable across instances |
+| `CUBID_API_KEY` | Protected server API calls | Your dedicated demo app's API key in [Cubid Admin](https://admin.cubid.me/); start at the [developer dashboard](https://www.cubid.me/dashboard.html) |
+| `CUBID_DAPP_ID` | Protected API demo and webhooks | The same demo app's ID in Cubid Admin, not its OIDC client ID; server-only |
+| `NEXT_PUBLIC_CUBID_CLEARPASS_PAGE_ID` | ClearPass Verify only | The page ID from your demo app's ClearPass page settings |
+
+Only `NEXT_PUBLIC_*` entries are browser-safe. They are fixed into the
+browser bundle at build time: restart local development after changes and
+rebuild deployed apps. API keys, cookie keys, registration management tokens,
+service-role keys, database URLs and recovery material must stay server-side.
+The in-app env panel is a static guide; it never displays configured values.
+
+Vercel **Production**, **Preview** and **Development** are independent scopes.
+A production-only `CUBID_DAPP_ID` does not configure local or preview demos.
+Provision each environment deliberately; do not copy production credentials
+into a preview. The starter does not change provider settings or registrations.
 
 ## Register A Cubid OIDC Client
 
 Read [issuer discovery](https://id.cubid.me/.well-known/openid-configuration)
 to find the registration endpoint. It takes a JSON **POST**, not browser
-navigation. For a new local SIWC client, run this once:
+navigation. For a new local client serving both demos, run this once:
 
 ```sh
 (
@@ -54,7 +83,10 @@ navigation. For a new local SIWC client, run this once:
       "client_type": "public_web",
       "token_endpoint_auth_method": "none",
       "grant_types": ["authorization_code"],
-      "redirect_uris": ["http://localhost:3000/api/cubid/siwc/callback"],
+      "redirect_uris": [
+        "http://localhost:3000/api/cubid/siwc/callback",
+        "http://localhost:3000/auth/callback"
+      ],
       "default_scopes": ["openid", "profile", "email"],
       "allowed_scopes": ["openid", "profile", "email"]
     }'
@@ -70,34 +102,135 @@ configuration. The public-web client uses PKCE and no client secret.
 Set these in `.env.local` and restart the server:
 
 ```dotenv
-CUBID_SIWC_ISSUER_URL=https://id.cubid.me
-CUBID_SIWC_CLIENT_ID=your-registered-client-id
-CUBID_SIWC_REDIRECT_URI=http://localhost:3000/api/cubid/siwc/callback
-CUBID_SIWC_SCOPE="openid profile email"
+NEXT_PUBLIC_CUBID_OIDC_CLIENT_ID=your-registered-client-id
 ```
 
 Use exactly the registered scheme, host, port and path. `localhost` and
 `127.0.0.1` are different callback hosts. Register a separate production
-client with its exact HTTPS callback. For the optional browser-only demo,
-register `http://localhost:3000/auth/callback` and configure the public
-OIDC variables separately.
+client with both exact HTTPS callbacks. A single public client is suitable
+only when both flows use compatible scopes and client policies. Keep existing
+separate registrations using the overrides below rather than migrating them
+silently: client changes can change pairwise subjects and require rebinding
+the protected fixture. A dapp API key and an OIDC client ID are unrelated.
 
 ## Configure Only What You Use
 
 | Demo | Configuration |
 | --- | --- |
-| Server-mediated SIWC | `CUBID_SIWC_ISSUER_URL`, `CUBID_SIWC_CLIENT_ID`, and the exact `CUBID_SIWC_REDIRECT_URI` |
-| Browser sign-in | `NEXT_PUBLIC_CUBID_ISSUER_URL`, `NEXT_PUBLIC_CUBID_OIDC_CLIENT_ID`, `NEXT_PUBLIC_CUBID_REDIRECT_URI` |
-| ClearPass Verify | `NEXT_PUBLIC_CUBID_PASSPORT_BASE_URL`, `NEXT_PUBLIC_CUBID_CLEARPASS_PAGE_ID`, and an app-scoped Cubid ID |
-| Notification preferences | Browser sign-in plus `NEXT_PUBLIC_CUBID_PASSPORT_BASE_URL` |
-| Wallet recovery | `NEXT_PUBLIC_CUBID_PASSPORT_BASE_URL` and a recovery session ID from the server helper |
-| Server API demo | `CUBID_API_BASE_URL`, `CUBID_API_KEY` from [Cubid Admin](https://admin.cubid.me/), and optional `CUBID_DAPP_ID` |
+| Server-mediated SIWC | Shared public OIDC client ID; cookie secret in production. Issuer and callback default automatically |
+| Browser sign-in | Same public OIDC client ID; register `/auth/callback` on that client |
+| ClearPass Verify | ClearPass page ID and a resolved app-scoped Cubid user ID; Passport origin defaults automatically |
+| Notification preferences | Passport-authenticated session provider and an origin permitted by Passport; otherwise the starter links to hosted Passport |
+| Wallet recovery | A short-lived recovery session ID from the server helper; Passport origin defaults automatically |
+| Protected server API demo | Server SIWC, `CUBID_API_KEY`, `CUBID_DAPP_ID`, `CUBID_DEMO_SUBJECT`, and `CUBID_DEMO_EMAIL` |
+| Recovery server helper | Protected server API demo plus `CUBID_DEMO_RECOVERY_BUNDLE_ID` and, if needed, `CUBID_DEMO_RECOVERY_PROVIDER_KEY` |
+| Credential status webhook | `CUBID_DAPP_ID`, `CUBID_WEBHOOK_SECRET`, `CUBID_DEMO_DATABASE_URL`, and the example SQL schema |
 
 `NEXT_PUBLIC_*` settings can appear in the browser bundle. Never put a
 dapp API key, service-role key, recovery bundle, registration management
 token, or cookie key there. The server demo returns a safe setup response
-when credentials are missing. Add app-level authorization before exposing
-credentialed API operations to public users.
+when credentials are missing. The demo authorizes only one test identity,
+not a general audience. Use a dedicated demo dapp and a protected preview.
+
+### Optional Fixtures And Storage
+
+Copy only the entries you need from [`.env.optional.example`](.env.optional.example)
+into your existing `.env.local`; do not replace that file or copy blank
+overrides over working credentials.
+
+| Server-only variable | Where to find it / when needed |
+| --- | --- |
+| `CUBID_DEMO_SUBJECT` | Verified `sub` in the server SIWC session panel after signing in with the designated test identity and this environment's client |
+| `CUBID_DEMO_EMAIL` | The email of that same controlled test fixture; configure both entries before protected API calls |
+| `CUBID_DEMO_RECOVERY_BUNDLE_ID` | ID of an already-enrolled, disposable recovery bundle for the same dapp user; never the recovery material |
+| `CUBID_DEMO_RECOVERY_PROVIDER_KEY` | Optional provider identifier associated with that fixture, not a wallet private key |
+| `CUBID_WEBHOOK_SECRET` | Signing secret for your app's credential-status webhook subscription in Cubid Admin |
+| `CUBID_DEMO_DATABASE_URL` | A dedicated Postgres connection URL from your database provider; apply `docs/credential-webhook.sql` first |
+
+These are optional for running the app, not optional for the features that
+use them. Missing API credentials or test-identity bindings return a safe
+`503 not_configured` response; no live credentialed call is attempted.
+Comms requires a supported Passport session integration and allowed origin,
+not another env variable or a pasted SIWC access token.
+
+### Existing And Advanced Overrides
+
+All previous variable names remain supported. Nonblank overrides take
+precedence; whitespace-only entries fall back to the shared setting/default.
+
+| Override | Behavior when unset or blank |
+| --- | --- |
+| `CUBID_SIWC_ISSUER_URL` | Uses `NEXT_PUBLIC_CUBID_ISSUER_URL`, then `https://id.cubid.me` |
+| `CUBID_SIWC_CLIENT_ID` | Uses `NEXT_PUBLIC_CUBID_OIDC_CLIENT_ID`; no shared client ID default |
+| `CUBID_SIWC_REDIRECT_URI` | Uses the request origin + `/api/cubid/siwc/callback` |
+| `NEXT_PUBLIC_CUBID_REDIRECT_URI` | Uses the browser origin + `/auth/callback` |
+| `CUBID_API_BASE_URL` | Uses `NEXT_PUBLIC_CUBID_PASSPORT_BASE_URL`, then `https://passport.cubid.me` |
+| `CUBID_SIWC_SCOPE` | Uses `openid profile email`; must be allowed by the server client |
+| `CUBID_SIWC_LOGIN_BASE_URL` | Uses `https://login.cubid.me` for diagnostics only |
+
+No new app-origin setting is needed. Exact callback allowlisting is still
+required at the issuer. For custom reverse proxies or canonical origins,
+set the explicit callback overrides and serve callbacks on the same app
+origin so their transaction cookies are available. Server-only client
+overrides do not configure the browser-only demo.
+
+## Run The Full Reference Flow
+
+1. In a protected preview, register a public-web OIDC client with
+   `/api/cubid/siwc/callback` (server) and `/auth/callback` (browser), or
+   retain separate clients through the existing overrides when needed.
+   Use the exact HTTPS preview origin. Configure browser settings before
+   building. Never reuse the public site's client for the preview.
+2. Sign in with the designated test identity in the server SIWC panel.
+   Read its verified app-scoped `sub` from the session panel and configure
+   it as the server-only `CUBID_DEMO_SUBJECT` for this client. Set the email
+   of that same fixture as `CUBID_DEMO_EMAIL`. This is an explicit operator
+   binding, not email-based account linking or permission for arbitrary users.
+   After redeploying, clear the old starter session and sign in again.
+3. Click **Resolve test user**, then run identity, stamps and humanity score.
+   The stable app account ID derives from the verified issuer, client and
+   subject. The Cubid dapp user ID is separate and is bound to the short-lived
+   HttpOnly session after resolution. Follow-up requests contain only an
+   operation. Repeat after signing in again and compare the IDs.
+4. Configure a ClearPass page for the demo dapp. The resolved dapp user ID
+   populates the ClearPass launcher; complete the hosted check and rerun
+   stamps to see the resulting signal. Test **Browser sign-in with Cubid**
+   separately from the server flow.
+5. Use a disposable, already-enrolled recovery bundle for that dapp user.
+   Run **Recovery bundle status**, then **Start recovery release**. The
+   protected server helper hands the short-lived session to the hosted
+   launcher. Complete the hosted recovery steps with the test passkey
+   and recheck status. This starter does not call the material-returning
+   completion API, create wallets, or sign transactions.
+
+### Notification Channels And Preferences
+
+`@cubid/comms` expects a Passport user session, not the access token from
+either SIWC panel. The standalone starter links to hosted Passport. When
+embedding the example in an app that already has a supported Passport
+session integration, pass its short-lived token provider to
+[`PassportCommsDemo`](src/components/cubid/browser-demo.tsx). Passport must
+permit the app origin. This component only reads redacted metadata and
+does not ask users to paste or store tokens.
+
+### Duplicate Accounts And Merge
+
+An app may submit a credential it holds without consent to learn whether
+it is listed. A status caused by the request prompts the user to merge
+through the Cubid-hosted link when available. Never look up or display the
+other account. The pinned SDK preserves the upstream status on `raw`; the
+starter reads only the allowlisted status, origin, and merge handoff.
+
+For the optional webhook, initialize a dedicated Postgres database with
+[`docs/credential-webhook.sql`](docs/credential-webhook.sql). Give the
+runtime role only the privileges it needs for the event inbox. Configure
+the subscription secret server-side and subscribe to
+`credential.status_changed` at `/api/cubid/webhooks` in Cubid Admin.
+The route verifies the timestamp and HMAC over the unmodified request
+body, accepts retries idempotently by dapp and event ID, and records
+pre-existing statuses in a durable notification queue. Use your app's
+notification worker to consume pending rows; this example does not send
+messages. Do not log the raw payload or signing headers.
 
 `CUBID_SIWC_COOKIE_SECRET` is required in production. Generate it with
 `openssl rand -hex 32`; keep it stable across instances. Development uses a
@@ -162,5 +295,12 @@ RS256 verification, session refresh/reset, redaction, and signature
 rejection. It does not use hosted credentials or prove real passkey login.
 The [shared release contract](docs/starter-acceptance.md) includes the manual
 hosted acceptance check. Run a production build with `pnpm start`.
+
+After deployment, run `pnpm smoke:hosted https://starter.cubid.me` (or
+manually dispatch **Starter hosted smoke**). It checks the live hostname,
+canonical UI and route contract, exact callback, PKCE, launch trace redaction
+and safe callback rejection. It does not authenticate a user or use secrets.
+Use the checked-in Vercel build settings and verify the custom hostname
+after promotion; a manually assigned alias may still point to the old build.
 
 Licensed under [Apache-2.0](LICENSE), matching the public Cubid SDK.

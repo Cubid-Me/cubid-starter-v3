@@ -1,5 +1,45 @@
 import { expect, test } from "@playwright/test";
 
+test("resolves the same protected user across sign-ins and scopes follow-up calls", async ({ page }) => {
+  const origin = "http://127.0.0.1:4301";
+  const post = (data: object) => page.request.post("/api/cubid/server-demo", {
+    data, headers: { origin },
+  });
+  await page.goto("/#siwc");
+  await expect(page.getByText("A Cubid Passport session is required.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Load preferences" })).toHaveCount(0);
+  expect((await post({ operation: "ensure-user" })).status()).toBe(401);
+  const panel = page.locator("#siwc");
+  const signIn = async () => {
+    await panel.getByRole("button", { name: "Sign in with Cubid", exact: true }).click();
+    await page.getByRole("link", { name: "Approve test sign-in" }).click();
+    await expect(panel.getByRole("status")).toHaveText("Successfully signed in");
+  };
+  await signIn();
+  expect((await post({ operation: "score" })).status()).toBe(409);
+  const resolved = await post({ operation: "ensure-user" });
+  expect(resolved.ok()).toBe(true);
+  const result = (await resolved.json()).result;
+  expect(result.userId).toBe("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+  const score = await post({ operation: "score" });
+  expect((await score.json()).result.cubidScore).toBe(72);
+  expect((await (await post({ operation: "identity" })).json()).result.stampDetails).toEqual([]);
+  expect((await (await post({ operation: "stamps" })).json()).result.stamps).toEqual([]);
+  expect((await (await post({ operation: "recovery-status" })).json()).result.status).toBe("active");
+  expect((await (await post({ operation: "start-recovery-release" })).json()).result.recoverySessionId)
+    .toBe("rw_release_fixture");
+  expect((await post({ operation: "score", userId: "other-user" })).status()).toBe(400);
+  expect((await post({ operation: "ensure-user", email: "other@example.test" })).status()).toBe(400);
+  await panel.getByRole("button", { name: "Clear starter session" }).click();
+  await expect(panel.getByRole("status")).toHaveText("Not signed in yet");
+  await signIn();
+  await page.getByRole("button", { name: "Resolve test user" }).click();
+  await expect(page.getByLabel("Cubid app-scoped user id")).toHaveValue(result.userId);
+  await expect(page.getByRole("link", { name: "Open Cubid account merge" }))
+    .toHaveAttribute("href", "https://login.cubid.me/merge?credential_type=email");
+  await expect(page.getByText("private-other-account@example.test")).toHaveCount(0);
+});
+
 test("completes PKCE, verifies signed claims, and refreshes and clears the starter session", async ({
   page,
 }) => {

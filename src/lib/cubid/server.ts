@@ -1,25 +1,26 @@
 import "server-only";
 
 import { createCubidApiClient } from "@cubid/core";
+import { cubidDefaults, nonBlank } from "./config";
 
 export type CubidServerConfig = {
   apiKey: string;
   baseUrl: string;
-  dappId?: string;
+  dappId: string;
 };
-
-const serverEnv = {
-  apiKey: "CUBID_API_KEY",
-  baseUrl: "CUBID_API_BASE_URL",
-  dappId: "CUBID_DAPP_ID",
-} as const;
 
 export function getCubidServerConfig():
   | { configured: true; config: CubidServerConfig }
   | { configured: false; missing: string[] } {
-  const missing = [serverEnv.apiKey, serverEnv.baseUrl].filter(
-    (key) => !process.env[key]?.trim()
-  );
+  const apiKey = nonBlank(process.env.CUBID_API_KEY);
+  const dappId = nonBlank(process.env.CUBID_DAPP_ID);
+  const baseUrl = nonBlank(process.env.CUBID_API_BASE_URL) ??
+    nonBlank(process.env.NEXT_PUBLIC_CUBID_PASSPORT_BASE_URL) ??
+    cubidDefaults.passportBaseUrl;
+  const missing = [
+    ...(!apiKey ? ["CUBID_API_KEY"] : []),
+    ...(!dappId ? ["CUBID_DAPP_ID"] : []),
+  ];
 
   if (missing.length > 0) {
     return { configured: false, missing };
@@ -28,9 +29,9 @@ export function getCubidServerConfig():
   return {
     configured: true,
     config: {
-      apiKey: process.env.CUBID_API_KEY!,
-      baseUrl: process.env.CUBID_API_BASE_URL!,
-      dappId: process.env.CUBID_DAPP_ID,
+      apiKey: apiKey!,
+      baseUrl,
+      dappId: dappId!,
     },
   };
 }
