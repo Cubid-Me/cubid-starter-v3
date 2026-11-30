@@ -247,8 +247,9 @@ export function ServerDemo({ onUserResolved, onRecoveryStarted }: {
               Credentials
             </div>
             <div className="mt-2 text-xs leading-5 text-[#596456]">
-              Reads <code>CUBID_API_BASE_URL</code>, <code>CUBID_API_KEY</code>,
-              and <code>CUBID_DAPP_ID</code> only inside the API route.
+              Reads <code>CUBID_API_KEY</code> and <code>CUBID_DAPP_ID</code>
+              only inside the API route. The API origin defaults to Passport;
+              <code> CUBID_API_BASE_URL</code> overrides it.
             </div>
           </div>
         </div>

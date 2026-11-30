@@ -12,6 +12,8 @@ import {
 import { ClearPassVerifyButton } from "@cubid/react";
 import { buildHostedRecoveryUrl } from "@cubid/wallet-recovery";
 import { CubidRecoveryLaunchButton } from "@cubid/wallet-recovery-react";
+import { getPublicCubidConfig } from "@/lib/cubid/config";
+import { useBrowserCubidConfig } from "@/hooks/use-browser-cubid-config";
 import {
   Bell,
   CheckCircle2,
@@ -22,13 +24,7 @@ import {
   LogIn,
 } from "lucide-react";
 
-const publicConfig = {
-  clearPassPageId: process.env.NEXT_PUBLIC_CUBID_CLEARPASS_PAGE_ID ?? "",
-  clientId: process.env.NEXT_PUBLIC_CUBID_OIDC_CLIENT_ID ?? "",
-  issuer: process.env.NEXT_PUBLIC_CUBID_ISSUER_URL ?? "",
-  passportBaseUrl: process.env.NEXT_PUBLIC_CUBID_PASSPORT_BASE_URL ?? "",
-  redirectUri: process.env.NEXT_PUBLIC_CUBID_REDIRECT_URI ?? "",
-};
+const publicConfig = getPublicCubidConfig();
 
 const panelClass = "rounded-lg border border-[#dce2d6] p-4";
 
@@ -36,8 +32,9 @@ export function BrowserDemo({ resolvedUserId, recoverySessionId }: {
   resolvedUserId: string;
   recoverySessionId: string;
 }) {
+  const authConfig = useBrowserCubidConfig();
   const authReady = Boolean(
-    publicConfig.issuer && publicConfig.clientId && publicConfig.redirectUri,
+    authConfig.issuer && authConfig.clientId && authConfig.redirectUri,
   );
   return (
     <section className="min-w-0 rounded-lg border border-[#d9ddd2] bg-white p-5 shadow-sm">
@@ -49,9 +46,9 @@ export function BrowserDemo({ resolvedUserId, recoverySessionId }: {
         {authReady ? (
           <CubidAuthProvider
             autoUserInfo
-            clientId={publicConfig.clientId}
-            issuer={publicConfig.issuer}
-            redirectUri={publicConfig.redirectUri}
+            clientId={authConfig.clientId}
+            issuer={authConfig.issuer}
+            redirectUri={authConfig.redirectUri}
             scope={["openid", "profile", "email"]}
           >
             <BrowserIdentityDemo />
@@ -59,7 +56,7 @@ export function BrowserDemo({ resolvedUserId, recoverySessionId }: {
         ) : (
           <CapabilitySetup
             name="Browser sign-in"
-            settings="NEXT_PUBLIC_CUBID_ISSUER_URL, NEXT_PUBLIC_CUBID_OIDC_CLIENT_ID, NEXT_PUBLIC_CUBID_REDIRECT_URI"
+            settings="NEXT_PUBLIC_CUBID_OIDC_CLIENT_ID; register this origin's /auth/callback"
           />
         )}
         <PassportCommsDemo passportOrigin={publicConfig.passportBaseUrl} />

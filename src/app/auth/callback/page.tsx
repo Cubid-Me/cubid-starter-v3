@@ -2,14 +2,10 @@
 
 import Link from "next/link";
 import { CubidAuthCallback, CubidAuthProvider } from "@cubid/auth-react";
-
-const publicConfig = {
-  clientId: process.env.NEXT_PUBLIC_CUBID_OIDC_CLIENT_ID ?? "",
-  issuer: process.env.NEXT_PUBLIC_CUBID_ISSUER_URL ?? "",
-  redirectUri: process.env.NEXT_PUBLIC_CUBID_REDIRECT_URI ?? "",
-};
+import { useBrowserCubidConfig } from "@/hooks/use-browser-cubid-config";
 
 export default function CubidCallbackPage() {
+  const publicConfig = useBrowserCubidConfig();
   const isConfigured =
     publicConfig.clientId && publicConfig.issuer && publicConfig.redirectUri;
 
