@@ -14,6 +14,8 @@ import { buildHostedRecoveryUrl } from "@cubid/wallet-recovery";
 import { CubidRecoveryLaunchButton } from "@cubid/wallet-recovery-react";
 import { getPublicCubidConfig } from "@/lib/cubid/config";
 import { useBrowserCubidConfig } from "@/hooks/use-browser-cubid-config";
+import { browserOidcFetch } from "@/lib/cubid/browser-oidc-fetch";
+import { publicAuthError } from "@/lib/cubid/auth-public";
 import {
   Bell,
   CheckCircle2,
@@ -37,7 +39,7 @@ export function BrowserDemo({ resolvedUserId, recoverySessionId }: {
     authConfig.issuer && authConfig.clientId && authConfig.redirectUri,
   );
   return (
-    <section className="min-w-0 rounded-lg border border-[#d9ddd2] bg-white p-5 shadow-sm">
+    <section id="browser-demo" className="min-w-0 scroll-mt-6 rounded-lg border border-[#d9ddd2] bg-white p-5 shadow-sm">
       <h2 className="flex items-center gap-3 text-xl font-semibold">
         <Fingerprint size={20} aria-hidden="true" />
         Browser UX demo
@@ -46,6 +48,7 @@ export function BrowserDemo({ resolvedUserId, recoverySessionId }: {
         {authReady ? (
           <CubidAuthProvider
             autoUserInfo
+            fetch={browserOidcFetch}
             clientId={authConfig.clientId}
             issuer={authConfig.issuer}
             redirectUri={authConfig.redirectUri}
@@ -176,8 +179,8 @@ function BrowserIdentityDemo() {
       <div className="rounded-lg border border-[#dce2d6] bg-[#f8faf6] p-4">
         <div className="flex flex-wrap items-center gap-3">
           {auth.isAuthenticated ? (
-            <CubidSignOutButton className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[#cfd6c7] bg-white px-4 text-sm font-semibold text-[#1d2a1e] transition hover:bg-[#eef3eb]">
-              Sign out
+            <CubidSignOutButton logoutOptions={{ performRedirect: false }} className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[#cfd6c7] bg-white px-4 text-sm font-semibold text-[#1d2a1e] transition hover:bg-[#eef3eb]">
+              Clear browser session
             </CubidSignOutButton>
           ) : (
             <CubidSignInButton className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-[#1f6f50] px-4 text-sm font-semibold text-white transition hover:bg-[#18593f]">
@@ -198,6 +201,13 @@ function BrowserIdentityDemo() {
             {auth.status}
           </span>
         </div>
+
+        {auth.error ? (
+          <div role="alert" className="mt-3 break-words rounded-md border border-[#e0b7ad] bg-[#fff7f5] p-3 text-sm text-[#713022]">
+            <p>{publicAuthError(auth.error).message}</p>
+            <code className="mt-1 block text-xs">{publicAuthError(auth.error).code}</code>
+          </div>
+        ) : null}
 
         <pre className="mt-4 max-h-64 overflow-auto rounded-md border border-[#dce2d6] bg-white p-3 text-xs leading-5 text-[#263026]">
           {JSON.stringify(
@@ -222,7 +232,7 @@ function ClearPassDemo({ resolvedUserId }: { resolvedUserId: string }) {
     return (
       <CapabilitySetup
         name="ClearPass Verify"
-        settings="NEXT_PUBLIC_CUBID_CLEARPASS_PAGE_ID, NEXT_PUBLIC_CUBID_PASSPORT_BASE_URL"
+        settings="NEXT_PUBLIC_CUBID_CLEARPASS_PAGE_ID"
       />
     );
   }

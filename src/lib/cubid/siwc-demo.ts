@@ -11,6 +11,7 @@ import type { CubidIdTokenClaims, CubidUserInfo } from "@cubid/auth";
 import { CubidAuthError } from "@cubid/auth";
 import type { NextRequest, NextResponse } from "next/server";
 import { cubidDefaults, nonBlank } from "./config";
+import { publicAuthClaims } from "./auth-public";
 
 export const siwcDemoCookies = {
   returnTo: "cubid_siwc_return_to",
@@ -255,7 +256,9 @@ export function setSessionCookie(
 export function sanitizeSiwcDemoSession(
   session: SiwcDemoSession,
 ): SiwcDemoSession {
-  return redactSiwcDemoValue(session) as SiwcDemoSession;
+  return redactSiwcDemoValue({ ...session,
+    claims: publicAuthClaims(session.claims), userInfo: publicAuthClaims(session.userInfo),
+  }) as SiwcDemoSession;
 }
 
 export function setTraceCookie(
@@ -315,7 +318,7 @@ export function readTraceCookie(request: NextRequest): SiwcDemoTraceEntry[] {
       request.cookies.get(cookieName(request, "trace"))?.value,
       cookieName(request, "trace"),
     ) ?? []
-  );
+  ).map(entry => redactSiwcDemoValue(entry) as SiwcDemoTraceEntry);
 }
 
 export function readReturnToCookie(request: NextRequest): string {
@@ -383,13 +386,13 @@ export function buildSessionSummary(
     session: {
       app: session.app,
       authenticatedAt: session.authenticatedAt,
-      claims: redactSiwcDemoValue(session.claims),
+      claims: redactSiwcDemoValue(publicAuthClaims(session.claims)),
       clientId: session.clientId,
       expiresAt: session.expiresAt,
       issuer: session.issuer,
       scope: session.scope,
       subject: session.subject,
-      userInfo: redactSiwcDemoValue(session.userInfo),
+      userInfo: redactSiwcDemoValue(publicAuthClaims(session.userInfo)),
     },
     status: "signed_in",
     trace,
@@ -571,6 +574,8 @@ function redactValue(value: unknown, key?: string): unknown {
       ? value
       : redactedValue;
   }
+
+  if (key === "claims" || key === "userInfo") value = publicAuthClaims(value);
 
   if (Array.isArray(value)) {
     return value.map((item) => redactValue(item));

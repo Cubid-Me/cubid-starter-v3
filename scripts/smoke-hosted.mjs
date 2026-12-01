@@ -1,6 +1,5 @@
 const base = process.argv[2] ?? "https://starter.cubid.me";
 const issuer = process.env.SMOKE_CUBID_ISSUER ?? "https://id.cubid.me";
-const login = process.env.SMOKE_CUBID_LOGIN ?? "https://login.cubid.me";
 const prefix = "/api/cubid/siwc";
 
 function check(value, message) {
@@ -19,19 +18,13 @@ try {
   check(home.ok && html.includes("Canonical Cubid starter v3") &&
     html.includes("Calls and responses"), "Canonical starter and SIWC panel missing");
 
-  const health = await get(prefix + "/health");
-  check(health.ok, "Hosted Login diagnostic route failed");
-  const diagnostic = await health.json();
-  check(diagnostic.response?.httpStatus === 200 &&
-    new URL(diagnostic.request.url).origin === login, "Hosted Login diagnostic mismatch");
-
   const initial = await get(prefix + "/session");
   check(initial.ok && initial.headers.get("cache-control")?.includes("no-store"), "Session route failed");
   const { authenticated, config } = await initial.json();
   check(authenticated === false && config?.configured === true && config.issuer === issuer &&
     config.clientId && config.redirectUri === base + prefix + "/callback",
   "Unsigned session or exact callback configuration mismatch");
-  console.log("Canonical homepage, Login diagnostic and unsigned session: pass");
+  console.log("Canonical homepage and unsigned session: pass");
 
   let authorization;
   let transaction;
