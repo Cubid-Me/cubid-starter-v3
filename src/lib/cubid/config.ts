@@ -2,7 +2,6 @@
 export const cubidDefaults = {
   issuer: "https://id.cubid.me",
   passportBaseUrl: "https://passport.cubid.me",
-  loginBaseUrl: "https://login.cubid.me",
   scope: "openid profile email",
 } as const;
 

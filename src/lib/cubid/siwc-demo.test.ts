@@ -201,4 +201,12 @@ describe("SIWC demo safety helpers", () => {
     expect(safe.claims?.email).toBe("[redacted]");
     expect(safe.userInfo?.email).toBe("[redacted]");
   });
+
+  it("projects standard claims even when legacy traces contain arbitrary issuer extensions", () => {
+    const safe = redactSiwcDemoValue({ response: {
+      claims: { sub: "app-subject", sid: "private-session", jti: "private-token-id", internalUserId: "global-id" },
+      userInfo: { sub: "app-subject", email: "private@example.test", providerData: { secret: "private" } },
+    } });
+    expect(safe).toEqual({ response: { claims: { sub: "app-subject" }, userInfo: { sub: "app-subject", email: "[redacted]" } } });
+  });
 });

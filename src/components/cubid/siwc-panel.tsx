@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import {
   CheckCircle2,
   ExternalLink,
@@ -20,8 +19,6 @@ export function ServerMediatedSiwcPanel() {
     signIn: startSiwc,
     clearSession: clearStarterSession,
   } = useSiwcSession("/#siwc");
-  const [health, setHealth] = useState<unknown>(null);
-  const [checkingHealth, setCheckingHealth] = useState(false);
   const cubidLogoutUrl = session?.trace.find(
     (entry) => entry.step === "discovery",
   )?.response?.endSessionEndpoint;
@@ -122,41 +119,6 @@ export function ServerMediatedSiwcPanel() {
           </a>
         ) : null}
       </div>
-
-      <details className="mt-5 border-t border-[#dce2d6] pt-4">
-        <summary className="cursor-pointer text-sm font-semibold">
-          Cubid Login deployment
-        </summary>
-        <button
-          type="button"
-          disabled={checkingHealth}
-          className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-[#1f6f50]"
-          onClick={async () => {
-            setCheckingHealth(true);
-            try {
-              const response = await fetch("/api/cubid/siwc/health", {
-                cache: "no-store",
-              });
-              setHealth(await response.json());
-            } catch {
-              setHealth({ error: "Unable to fetch Login health." });
-            } finally {
-              setCheckingHealth(false);
-            }
-          }}
-        >
-          <RefreshCcw
-            size={16}
-            className={checkingHealth ? "animate-spin" : ""}
-          />
-          Check deployment
-        </button>
-        {health ? (
-          <pre className="mt-3 max-h-64 overflow-auto bg-[#f8faf6] p-3 text-xs">
-            {JSON.stringify(health, null, 2)}
-          </pre>
-        ) : null}
-      </details>
 
       {error ? (
         <div className="mt-3 rounded-md border border-[#e0b7ad] bg-[#fff7f5] p-3 text-sm text-[#713022]">

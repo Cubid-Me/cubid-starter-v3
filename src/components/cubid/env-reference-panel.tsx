@@ -72,9 +72,9 @@ const overrides = [
     detail: "Overrides the shared Passport origin for @cubid/core calls. Leave unset unless your API deployment differs.",
   },
   {
-    name: "CUBID_SIWC_SCOPE / CUBID_SIWC_LOGIN_BASE_URL",
+    name: "CUBID_SIWC_SCOPE",
     scope: "Server-only / Advanced SIWC",
-    detail: `Defaults: ${cubidDefaults.scope}; ${cubidDefaults.loginBaseUrl}. The Login URL is diagnostic only; authorization uses issuer discovery.`,
+    detail: `Defaults to ${cubidDefaults.scope}. Request only scopes allowed by your client registration.`,
   },
 ];
 

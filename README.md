@@ -166,7 +166,6 @@ precedence; whitespace-only entries fall back to the shared setting/default.
 | `NEXT_PUBLIC_CUBID_REDIRECT_URI` | Uses the browser origin + `/auth/callback` |
 | `CUBID_API_BASE_URL` | Uses `NEXT_PUBLIC_CUBID_PASSPORT_BASE_URL`, then `https://passport.cubid.me` |
 | `CUBID_SIWC_SCOPE` | Uses `openid profile email`; must be allowed by the server client |
-| `CUBID_SIWC_LOGIN_BASE_URL` | Uses `https://login.cubid.me` for diagnostics only |
 
 No new app-origin setting is needed. Exact callback allowlisting is still
 required at the issuer. For custom reverse proxies or canonical origins,
@@ -235,8 +234,32 @@ messages. Do not log the raw payload or signing headers.
 `CUBID_SIWC_COOKIE_SECRET` is required in production. Generate it with
 `openssl rand -hex 32`; keep it stable across instances. Development uses a
 process-local key when it is unset. `CUBID_SIWC_SCOPE` defaults to
-`openid profile email`. `CUBID_SIWC_LOGIN_BASE_URL` optionally overrides the
-Login health diagnostic; authorization always uses issuer discovery.
+`openid profile email`. Authorization always uses public issuer discovery.
+The previous deployment-health panel and its diagnostic URL override have
+been removed; existing private env files need not be changed.
+
+### Browser SDK Transport
+
+The React demo still owns PKCE, state, nonce, token validation and its browser
+session through `@cubid/auth-react`. Its `fetch` adapter uses the starter-local
+`POST /api/cubid/browser-oidc` transport because the hosted issuer does not
+currently permit cross-origin discovery from arbitrary relying parties.
+This is a **server-assisted browser SDK example**, not a standalone SPA.
+It does not change Cubid production CORS settings or implement an issuer.
+
+The transport relays only discovery, JWKS, authorization-code exchange and
+UserInfo from the configured public issuer. Endpoints must match discovery
+and the issuer origin exactly; token exchange is pinned to this public client,
+callback and PKCE grant. It rejects unknown URLs, headers, grants, methods and
+oversized bodies, follows no redirects and never attaches dapp credentials.
+It strips non-public/unknown response fields and stores no tokens. Browser
+tokens are returned only to the SDK that initiated the public-client flow;
+the UI shows presence flags, not their values. A separate SPA needs the
+issuer operator to enable its legitimate origin rather than copying a proxy
+with arbitrary URL forwarding or disabling browser protections.
+
+The [public API boundary review](docs/public-api-boundary.md) explains what
+the starter demonstrates and which operational/private surfaces it excludes.
 
 ## Reuse SIWC Without The Demo UI
 

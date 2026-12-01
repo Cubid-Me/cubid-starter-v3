@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 // Loopback-only test fixture. It does not authenticate a real Cubid account.
 const issuer = "http://127.0.0.1:4302";
 const callback = "http://127.0.0.1:4301/api/cubid/siwc/callback";
+const callbacks = [callback, "http://127.0.0.1:4301/auth/callback"];
 const clientId = "starter-e2e";
 const { privateKey, publicKey } = generateKeyPairSync("rsa", {
   modulusLength: 2048,
@@ -56,7 +57,7 @@ createServer(async (request, response) => {
   if (url.pathname === "/authorize") {
     const params = url.searchParams;
     if (
-      params.get("redirect_uri") !== callback ||
+      !callbacks.includes(params.get("redirect_uri")) ||
       params.get("client_id") !== clientId ||
       params.get("response_type") !== "code" ||
       params.get("code_challenge_method") !== "S256" ||
@@ -81,7 +82,7 @@ createServer(async (request, response) => {
     if (!params) return json({ error: "invalid_request" }, 400);
     const code = randomUUID();
     codes.set(code, params);
-    const target = new URL(callback);
+    const target = new URL(params.get("redirect_uri"));
     target.searchParams.set("code", code);
     target.searchParams.set("state", params.get("state"));
     target.searchParams.set("iss", issuer);
@@ -105,7 +106,7 @@ createServer(async (request, response) => {
       !params ||
       challenge !== params.get("code_challenge") ||
       form.get("client_id") !== clientId ||
-      form.get("redirect_uri") !== callback ||
+      form.get("redirect_uri") !== params.get("redirect_uri") ||
       form.get("grant_type") !== "authorization_code"
     ) {
       return json({ error: "invalid_grant" }, 400);
@@ -126,6 +127,8 @@ createServer(async (request, response) => {
           iat: now,
           exp: now + lifetime,
           email: "private-fixture@example.test",
+          sid: "private-issuer-session",
+          internal_user_id: "private-global-user",
           acr: "urn:cubid:acr:passkey",
         },
         params.get("prompt") === "consent",

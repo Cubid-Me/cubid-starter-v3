@@ -14,9 +14,12 @@ export default defineConfig({
       url: `${issuer}/.well-known/openid-configuration`,
     },
     {
-      command: "pnpm start --hostname 127.0.0.1 --port 4301",
+      command: "node e2e/app.mjs",
       url: app,
       env: {
+        NEXT_PUBLIC_CUBID_ISSUER_URL: issuer,
+        NEXT_PUBLIC_CUBID_OIDC_CLIENT_ID: "starter-e2e",
+        NEXT_PUBLIC_CUBID_REDIRECT_URI: `${app}/auth/callback`,
         // Discovery/callback use the canonical issuer without this optional slash.
         CUBID_SIWC_ISSUER_URL: `${issuer}/`,
         CUBID_SIWC_CLIENT_ID: "starter-e2e",

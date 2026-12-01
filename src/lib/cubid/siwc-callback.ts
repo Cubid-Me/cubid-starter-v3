@@ -12,6 +12,7 @@ import {
   type CubidUserInfo,
 } from "@cubid/auth";
 import { NextRequest, NextResponse } from "next/server";
+import { publicAuthClaims } from "@/lib/cubid/auth-public";
 
 import {
   buildErrorPayload,
@@ -201,7 +202,7 @@ export async function handleSiwcCallback(
           issuerVerified: true,
           audienceVerified: true,
           nonceMatched: true,
-          claims: idTokenClaims,
+          claims: publicAuthClaims(idTokenClaims),
         },
       }),
       traceEntry(
@@ -219,7 +220,7 @@ export async function handleSiwcCallback(
           response: {
             enabled: Boolean(discovery.userinfo_endpoint),
             subject: userInfo?.sub ?? null,
-            userInfo,
+            userInfo: publicAuthClaims(userInfo),
           },
         },
       ),
